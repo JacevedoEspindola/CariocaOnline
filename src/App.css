@@ -395,14 +395,14 @@
   font-weight: 700;
 }
 
-.trios-area {
+.melds-area {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  width: min(100%, 240px);
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  width: min(100%, 900px);
 }
 
-.trio-slot {
+.meld-slot {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -419,13 +419,13 @@
   transition: background 150ms ease, border-color 150ms ease;
 }
 
-.trio-slot:hover,
-.trio-slot:focus-visible {
+.meld-slot:hover,
+.meld-slot:focus-visible {
   border-color: #d4df9b;
   background: rgba(255, 255, 255, 0.12);
 }
 
-.trios-instruction {
+.melds-instruction {
   color: #d3ddcf;
   font-size: 13px;
 }
@@ -440,7 +440,7 @@
   opacity: 0.45;
 }
 
-.public-trios-section {
+.public-melds-section {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -448,12 +448,12 @@
   width: min(100%, 900px);
 }
 
-.public-trios-heading {
+.public-melds-heading {
   color: #d3ddcf;
   font-size: 16px;
 }
 
-.public-trios {
+.public-melds {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
@@ -461,7 +461,7 @@
   width: 100%;
 }
 
-.public-trio {
+.public-meld {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -475,19 +475,19 @@
   cursor: pointer;
 }
 
-.public-trio:hover,
-.public-trio:focus-visible {
+.public-meld:hover,
+.public-meld:focus-visible {
   border-color: #d4df9b;
   background: rgba(255, 255, 255, 0.13);
 }
 
-.public-trio-label {
+.public-meld-label {
   color: #d3ddcf;
   font-size: 12px;
   font-weight: 700;
 }
 
-.public-trio-cards {
+.public-meld-cards {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
@@ -674,6 +674,10 @@
   .playing-card {
     width: 50px;
     height: 74px;
+  }
+
+  .melds-area {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .trio-card,

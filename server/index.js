@@ -3,15 +3,16 @@ import { createServer } from 'node:http';
 import process from 'node:process';
 import { Server } from 'socket.io';
 import {
-    addCardToTableTrio,
+    addCardToTableMeld,
     discardCard,
     drawCard,
     getPrivatePlayerState,
     getPublicRoomState,
-    layDownTrios,
-    moveCardToTrio,
+    layDownMelds,
+    moveCardToMeld,
     reorderHand,
     startGame,
+    startNextStage,
 } from './game.js';
 
 const port = Number(process.env.PORT ?? 3001);
@@ -67,7 +68,7 @@ function createPlayer(name) {
         connected: true,
         socketId: null,
         hand: [],
-        trios: [[], []],
+        melds: [],
         isDown: false,
         canAddToMelds: false,
     };
@@ -160,7 +161,8 @@ io.on('connection', socket => {
             players: [],
             deck: [],
             discardPile: [],
-            tableTrios: [],
+            stageIndex: 0,
+            tableMelds: [],
             currentPlayerIndex: 0,
             awaitingDiscard: false,
             winnerId: null,
@@ -305,23 +307,26 @@ io.on('connection', socket => {
             discardCard(room, playerId, payload?.cardId)
         ));
     });
-    socket.on('game:move-to-trio', (payload, callback) => {
+    socket.on('game:move-to-meld', (payload, callback) => {
         actionHandler(socket, callback, (room, playerId) => (
-            moveCardToTrio(room, playerId, payload?.cardId, payload?.trioIndex)
+            moveCardToMeld(room, playerId, payload?.cardId, payload?.meldIndex)
         ));
     });
-    socket.on('game:lay-down', (callback) => {
-        actionHandler(socket, callback, layDownTrios);
+    socket.on('game:lay-down', callback => {
+        actionHandler(socket, callback, layDownMelds);
     });
-    socket.on('game:add-to-trio', (payload, callback) => {
+    socket.on('game:add-to-meld', (payload, callback) => {
         actionHandler(socket, callback, (room, playerId) => (
-            addCardToTableTrio(room, playerId, payload?.cardId, payload?.trioId)
+            addCardToTableMeld(room, playerId, payload?.cardId, payload?.meldId)
         ));
     });
     socket.on('game:reorder-hand', (payload, callback) => {
         actionHandler(socket, callback, (room, playerId) => (
             reorderHand(room, playerId, payload?.cardIds)
         ));
+    });
+    socket.on('game:next-stage', callback => {
+        actionHandler(socket, callback, startNextStage);
     });
 
     socket.on('disconnect', () => {

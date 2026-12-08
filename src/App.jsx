@@ -4,7 +4,7 @@ import Carioca from './OnlineCarioca';
 import './App.css';
 
 const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:3001';
-const EMPTY_PRIVATE_GAME = { hand: [], trios: [[], []], isDown: false, canAddToMelds: false };
+const EMPTY_PRIVATE_GAME = { hand: [], melds: [], isDown: false, canAddToMelds: false };
 
 function readStoredSession() {
   const roomCode = sessionStorage.getItem('carioca-room-code');

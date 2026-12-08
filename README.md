@@ -2,6 +2,12 @@
 
 Multiplayer Carioca for 2–4 players, using two 54-card poker decks. Rooms use a short code; each player's hand is sent privately to their own connection.
 
+## Stages and combinations
+
+The shared stages are: 2 trios; 1 trio and 1 scale; 3 trios; 2 trios and 1 scale; 1 trio and 2 scales; 3 scales; and 4 trios. A trio contains three cards of the same rank. A scale contains four consecutive ranks, regardless of suit; rank order cycles, so Q-K-A-2 is valid. Each combination may contain at most one joker.
+
+The first player to empty their hand wins the round. Any connected player can start the next stage once everyone is connected; all players receive a new hand and advance together. Completing the seventh stage ends the game.
+
 ## Run locally
 
 Install dependencies:

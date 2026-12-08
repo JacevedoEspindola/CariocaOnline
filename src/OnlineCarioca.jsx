@@ -1,12 +1,9 @@
 import { useState } from 'react';
+import { isCompleteMeld } from '../shared/melds.js';
 
-const isCompleteTrio = (cards) => {
-    const naturalCards = cards.filter(card => !card.isJoker);
-    return cards.length === 3
-        && cards.length - naturalCards.length <= 1
-        && naturalCards.length >= 2
-        && naturalCards.every(card => card.rank === naturalCards[0].rank);
-};
+function getMeldName(type, index) {
+    return `${type === 'trio' ? 'Trío' : 'Escala'} ${index + 1}`;
+}
 
 function CardFace({ card, variant }) {
     const colorClass = ['♥', '♦'].includes(card.suit) ? ' red-card' : '';
@@ -87,18 +84,18 @@ function Carioca({ socket, session, room, privateGame, socketConnected, onLeave 
         if (cardId) sendAction('game:discard', { cardId });
     }
 
-    function onDropToStagedTrio(event, trioIndex) {
+    function onDropToStagedMeld(event, meldIndex) {
         event.preventDefault();
         if (!isMyTurn) return;
         const cardId = event.dataTransfer.getData('text/plain');
-        if (cardId) sendAction('game:move-to-trio', { cardId, trioIndex });
+        if (cardId) sendAction('game:move-to-meld', { cardId, meldIndex });
     }
 
-    function onDropToPublicTrio(event, trioId) {
+    function onDropToPublicMeld(event, meldId) {
         event.preventDefault();
         if (!isMyTurn) return;
         const cardId = event.dataTransfer.getData('text/plain');
-        if (cardId) sendAction('game:add-to-trio', { cardId, trioId });
+        if (cardId) sendAction('game:add-to-meld', { cardId, meldId });
     }
 
     if (room.status === 'waiting') {
@@ -144,15 +141,35 @@ function Carioca({ socket, session, room, privateGame, socketConnected, onLeave 
         );
     }
 
-    if (room.status === 'finished') {
+    if (room.status === 'round-finished' || room.status === 'finished') {
         const winner = room.players.find(player => player.id === room.winnerId);
+        const isFinalStage = room.status === 'finished';
+        const allPlayersConnected = room.players.length === room.maxPlayers
+            && room.players.every(player => player.connected);
         return (
             <main className="handoff-screen">
                 <section className="handoff-card">
-                    <p className="eyebrow">PARTIDA FINALIZADA</p>
-                    <h1>{winner?.name || 'Un jugador'} gana</h1>
-                    <p className="start-description">Se quedó sin cartas en la mano.</p>
-                    <button className="start-button" onClick={onLeave}>Volver al inicio</button>
+                    <p className="eyebrow">
+                        {isFinalStage ? 'PARTIDA FINALIZADA' : `ETAPA ${room.stage.number} COMPLETADA`}
+                    </p>
+                    <h1>{winner?.name || 'Un jugador'} {isFinalStage ? 'gana Carioca' : 'gana la ronda'}</h1>
+                    <p className="start-description">
+                        {isFinalStage
+                            ? 'Completaron las siete etapas.'
+                            : `Terminó la etapa ${room.stage.label}. Todos avanzan a la siguiente.`}
+                    </p>
+                    {isFinalStage ? (
+                        <button className="start-button" onClick={onLeave}>Volver al inicio</button>
+                    ) : (
+                        <button
+                            className="start-button"
+                            onClick={() => sendAction('game:next-stage')}
+                            disabled={!socketConnected || !allPlayersConnected}
+                        >
+                            {allPlayersConnected ? 'Iniciar siguiente etapa' : 'Esperando que todos reconecten'}
+                        </button>
+                    )}
+                    {actionMessage && <p className="form-error" role="alert">{actionMessage}</p>}
                 </section>
             </main>
         );
@@ -161,7 +178,9 @@ function Carioca({ socket, session, room, privateGame, socketConnected, onLeave 
     return (
         <main className="game-screen">
             <header className="game-header">
-                <p className="eyebrow">SALA ONLINE · {room.code}</p>
+                <p className="eyebrow">
+                    SALA ONLINE · {room.code} · ETAPA {room.stage.number}/{room.stage.total}: {room.stage.label}
+                </p>
                 <h1>Carioca</h1>
                 <p className="hand-count">
                     {isMyTurn ? 'Tu turno' : `Turno de ${currentPlayer?.name || 'otro jugador'}`}
@@ -218,27 +237,30 @@ function Carioca({ socket, session, room, privateGame, socketConnected, onLeave 
                 </div>
             </section>
 
-            {room.tableTrios.length > 0 && (
-                <section className="public-trios-section" aria-label="Tríos públicos">
-                    <h2 className="public-trios-heading">Tríos bajados a la mesa</h2>
-                    <div className="public-trios">
-                        {room.tableTrios.map(trio => {
-                            const owner = room.players.find(player => player.id === trio.ownerId);
+            {room.tableMelds.length > 0 && (
+                <section className="public-melds-section" aria-label="Combinaciones públicas">
+                    <h2 className="public-melds-heading">Combinaciones bajadas a la mesa</h2>
+                    <div className="public-melds">
+                        {room.tableMelds.map(meld => {
+                            const owner = room.players.find(player => player.id === meld.ownerId);
+                            const meldLabel = meld.type === 'trio'
+                                ? `Trío de ${meld.rank}`
+                                : `Escala · ${meld.cards.length} cartas`;
                             return (
                                 <button
-                                    key={trio.id}
+                                    key={meld.id}
                                     type="button"
-                                    className="public-trio"
+                                    className="public-meld"
                                     onClick={() => {
-                                        if (selectedCardId) sendAction('game:add-to-trio', { cardId: selectedCardId, trioId: trio.id });
+                                        if (selectedCardId) sendAction('game:add-to-meld', { cardId: selectedCardId, meldId: meld.id });
                                     }}
                                     onDragOver={event => event.preventDefault()}
-                                    onDrop={event => onDropToPublicTrio(event, trio.id)}
-                                    aria-label={`${owner?.name || 'Jugador'}, trío de ${trio.rank}, ${trio.cards.length} cartas`}
+                                    onDrop={event => onDropToPublicMeld(event, meld.id)}
+                                    aria-label={`${owner?.name || 'Jugador'}, ${meldLabel}`}
                                 >
-                                    <span className="public-trio-label">{owner?.name || 'Jugador'} · Trío de {trio.rank}</span>
-                                    <span className="public-trio-cards">
-                                        {trio.cards.map(card => <CardFace card={card} variant="trio-card" key={card.id} />)}
+                                    <span className="public-meld-label">{owner?.name || 'Jugador'} · {meldLabel}</span>
+                                    <span className="public-meld-cards">
+                                        {meld.cards.map(card => <CardFace card={card} variant="trio-card" key={card.id} />)}
                                     </span>
                                 </button>
                             );
@@ -254,9 +276,9 @@ function Carioca({ socket, session, room, privateGame, socketConnected, onLeave 
                         ? 'Debes descartar una carta para terminar tu turno. Tócala o arrástrala a Descartes.'
                         : privateGame.isDown
                             ? privateGame.canAddToMelds
-                                ? 'Roba una carta. Puedes agregar cartas de igual número a cualquier trío público.'
-                                : 'Roba una carta. Después de este turno podrás agregar cartas a los tríos públicos.'
-                            : 'Roba una carta y completa dos tríos de 3 cartas del mismo número para bajarte.'}
+                                ? 'Roba una carta. Puedes agregar cartas a cualquier combinación pública.'
+                                : 'Roba una carta. Después de este turno podrás agregar cartas a las combinaciones públicas.'
+                            : `Roba una carta y completa: ${room.stage.label}. Máximo un comodín por combinación; las escalas son cíclicas.`}
             </p>
             {actionMessage && <p className="action-message" aria-live="polite">{actionMessage}</p>}
             <div className="hand" aria-label="Tu mano privada">
@@ -288,34 +310,47 @@ function Carioca({ socket, session, room, privateGame, socketConnected, onLeave 
 
             {isMyTurn && !privateGame.isDown && (
                 <>
-                    <p className="trios-instruction">Forma dos tríos del mismo número. Cada trío admite un comodín como máximo.</p>
-                    <section className="trios-area" aria-label="Tus casillas privadas de trío">
-                        {privateGame.trios.map((trio, trioIndex) => (
-                            <button
-                                key={trioIndex}
-                                type="button"
-                                className="trio-slot"
-                                onClick={() => {
-                                    if (selectedCardId) sendAction('game:move-to-trio', { cardId: selectedCardId, trioIndex });
-                                }}
-                                onDragOver={event => event.preventDefault()}
-                                onDrop={event => onDropToStagedTrio(event, trioIndex)}
-                                aria-label={`Trío ${trioIndex + 1}: ${trio.length} de 3 cartas`}
-                            >
-                                <span className="trio-label">Trío {trioIndex + 1} · {trio.length}/3</span>
-                                <span className="trio-cards">
-                                    {trio.map(card => <CardFace card={card} variant="trio-card" key={card.id} />)}
-                                    {Array.from({ length: 3 - trio.length }, (_, index) => (
-                                        <span key={`empty-${index}`} className="empty-trio-card" aria-hidden="true" />
-                                    ))}
-                                </span>
-                            </button>
-                        ))}
+                    <p className="melds-instruction">
+                        Completa las combinaciones de la etapa. Tríos: mismo número; escalas: 4 números consecutivos, cualquier pinta.
+                    </p>
+                    <section className="melds-area" aria-label="Tus combinaciones privadas">
+                        {privateGame.melds.map((meld, meldIndex) => {
+                            const requiredCards = meld.type === 'trio' ? 3 : 4;
+                            const meldNumber = privateGame.melds
+                                .slice(0, meldIndex + 1)
+                                .filter(candidate => candidate.type === meld.type).length;
+                            const meldName = getMeldName(meld.type, meldNumber - 1);
+                            return (
+                                <button
+                                    key={meldIndex}
+                                    type="button"
+                                    className="meld-slot"
+                                    onClick={() => {
+                                        if (selectedCardId) sendAction('game:move-to-meld', { cardId: selectedCardId, meldIndex });
+                                    }}
+                                    onDragOver={event => event.preventDefault()}
+                                    onDrop={event => onDropToStagedMeld(event, meldIndex)}
+                                    aria-label={`${meldName}: ${meld.cards.length} de ${requiredCards} cartas`}
+                                >
+                                    <span className="trio-label">{meldName} · {meld.cards.length}/{requiredCards}</span>
+                                    <span className="trio-cards">
+                                        {meld.cards.map(card => <CardFace card={card} variant="trio-card" key={card.id} />)}
+                                        {Array.from({ length: requiredCards - meld.cards.length }, (_, index) => (
+                                            <span key={`empty-${index}`} className="empty-trio-card" aria-hidden="true" />
+                                        ))}
+                                    </span>
+                                </button>
+                            );
+                        })}
                     </section>
                     <button
                         className="action-button meld-down-button"
                         onClick={() => sendAction('game:lay-down')}
-                        disabled={!isMyTurn || !room.awaitingDiscard || !privateGame.trios.every(isCompleteTrio) || !socketConnected}
+                        disabled={!isMyTurn
+                            || !room.awaitingDiscard
+                            || privateGame.melds.length !== room.stage.melds.length
+                            || !privateGame.melds.every(isCompleteMeld)
+                            || !socketConnected}
                     >
                         Bajarse
                     </button>
